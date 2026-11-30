@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { BorrowingItemsList } from "@/components/requests/borrowing-items-list";
+import {
+  BorrowingItemsList,
+  type BorrowingListItem,
+} from "@/components/requests/borrowing-items-list";
+import { buttonVariants } from "@/components/ui/button";
 import { LoadingState } from "@/components/ui/loading-state";
+import prisma from "@/lib/prisma";
 import { mapRequestRecordToResponse } from "@/lib/requests/request-response-mapper";
 import { getMyRequests } from "@/lib/requests/request-service";
-import type { BorrowingItemResponse } from "@/lib/requests/request-types";
 import { requireUser } from "@/server/auth/session";
 
 export const metadata: Metadata = {
@@ -14,34 +18,83 @@ export const metadata: Metadata = {
 
 export default function BorrowingItemsPage() {
   const page = (
-    <section className="space-y-6">
-      <h1 className="text-3xl font-semibold tracking-tight">Borrowing Items</h1>
-      <Suspense fallback={<LoadingState label="Loading borrowing items…" />}>
-        <BorrowingItemsContent />
-      </Suspense>
-    </section>
+    <Suspense
+      fallback={
+        <section className="space-y-6">
+          <header className="flex flex-wrap items-center justify-between gap-4">
+            <h1 className="text-3xl font-semibold tracking-tight">Borrowing Items</h1>
+            <button
+              type="button"
+              disabled
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Refresh
+            </button>
+          </header>
+          <LoadingState label="Loading borrowing items…" />
+        </section>
+      }
+    >
+      <BorrowingItemsContent />
+    </Suspense>
   );
 
   return page;
+}
+
+function itemImageSrc(itemId: string, itemImageKey: string | null): string | null {
+  if (!itemImageKey) return null;
+  const version = itemImageKey.slice(itemImageKey.lastIndexOf("/") + 1);
+  return `/api/items/${encodeURIComponent(itemId)}/image?v=${encodeURIComponent(version)}`;
 }
 
 async function BorrowingItemsContent() {
   const user = await requireUser();
 
   // Changed: Read requests on the server instead of fetching an API in useEffect.
-  const requests: BorrowingItemResponse[] = [];
+  const requests: BorrowingListItem[] = [];
   let loadError = "";
 
   try {
     const records = await getMyRequests(user.id);
+    const uniqueItemIds = Array.from(new Set(records.map((record) => record.itemId)));
+    const imageByItemId = new Map<string, string | null>();
+
+    if (uniqueItemIds.length > 0) {
+      const items = await prisma.item.findMany({
+        where: { itemId: { in: uniqueItemIds } },
+        select: {
+          itemId: true,
+          itemImageKey: true,
+          itemArchivedAt: true,
+          ownerId: true,
+          itemAccesses: {
+            where: { group: { members: { some: { userId: user.id } } } },
+            select: { itemAccessId: true },
+            take: 1,
+          },
+        },
+      });
+
+      for (const item of items) {
+        const canView =
+          item.ownerId === user.id ||
+          (item.itemArchivedAt === null && item.itemAccesses.length > 0);
+        imageByItemId.set(
+          item.itemId,
+          canView ? itemImageSrc(item.itemId, item.itemImageKey) : null,
+        );
+      }
+    }
 
     for (const record of records) {
       const response = mapRequestRecordToResponse(record);
 
-      const borrowingItem: BorrowingItemResponse = {
+      const borrowingItem: BorrowingListItem = {
         ...response,
         itemName: record.item.itemName,
         groupName: record.group.name,
+        itemImageUrl: imageByItemId.get(record.itemId) ?? null,
       };
 
       requests.push(borrowingItem);

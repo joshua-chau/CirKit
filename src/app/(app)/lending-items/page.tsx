@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { LendingItemsList } from "@/components/requests/lending-items-list";
+import {
+  LendingItemsList,
+  type LendingListItem,
+} from "@/components/requests/lending-items-list";
+import { buttonVariants } from "@/components/ui/button";
 import { LoadingState } from "@/components/ui/loading-state";
+import prisma from "@/lib/prisma";
 import { mapRequestRecordToResponse } from "@/lib/requests/request-response-mapper";
 import { getReceivedRequests } from "@/lib/requests/request-service";
-import type { LendingItemResponse } from "@/lib/requests/request-types";
 import { requireUser } from "@/server/auth/session";
 
 export const metadata: Metadata = {
@@ -14,43 +18,68 @@ export const metadata: Metadata = {
 
 export default function LendingItemsPage() {
   const page = (
-    <section className="space-y-6">
-      <div className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight">
-          Lending Items
-        </h1>
-        <p className="text-muted-foreground">
-          Review requests for your items and view their borrowing history.
-        </p>
-      </div>
-
-      <Suspense fallback={<LoadingState label="Loading received requests…" />}>
-        <LendingItemsContent />
-      </Suspense>
-    </section>
+    <Suspense
+      fallback={
+        <section className="space-y-6">
+          <header className="flex flex-wrap items-center justify-between gap-4">
+            <h1 className="text-3xl font-semibold tracking-tight">Lending Items</h1>
+            <button
+              type="button"
+              disabled
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Refresh
+            </button>
+          </header>
+          <LoadingState label="Loading received requests…" />
+        </section>
+      }
+    >
+      <LendingItemsContent />
+    </Suspense>
   );
 
   return page;
+}
+
+function itemImageSrc(itemId: string, itemImageKey: string | null): string | null {
+  if (!itemImageKey) return null;
+  const version = itemImageKey.slice(itemImageKey.lastIndexOf("/") + 1);
+  return `/api/items/${encodeURIComponent(itemId)}/image?v=${encodeURIComponent(version)}`;
 }
 
 async function LendingItemsContent() {
   const user = await requireUser();
 
   // Changed: Load received requests directly in the Server Component.
-  const requests: LendingItemResponse[] = [];
+  const requests: LendingListItem[] = [];
   let loadError = "";
 
   try {
     const records = await getReceivedRequests(user.id);
+    const uniqueItemIds = Array.from(new Set(records.map((record) => record.itemId)));
+    const imageByItemId = new Map<string, string | null>();
+
+    if (uniqueItemIds.length > 0) {
+      const items = await prisma.item.findMany({
+        where: { itemId: { in: uniqueItemIds }, ownerId: user.id },
+        select: { itemId: true, itemImageKey: true },
+      });
+
+      for (const item of items) {
+        imageByItemId.set(item.itemId, itemImageSrc(item.itemId, item.itemImageKey));
+      }
+    }
 
     for (const record of records) {
       const response = mapRequestRecordToResponse(record);
 
-      const lendingItem: LendingItemResponse = {
+      const lendingItem: LendingListItem = {
         ...response,
         itemName: record.item.itemName,
         borrowerName: record.borrower.name,
         groupName: record.group.name,
+        itemImageUrl: imageByItemId.get(record.itemId) ?? null,
       };
 
       requests.push(lendingItem);
