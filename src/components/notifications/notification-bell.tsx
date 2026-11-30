@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Popover } from "@base-ui/react/popover";
 import { Bell } from "lucide-react";
 
+import { NOTIFICATION_REFRESH_EVENT } from "@/components/layout/auto-refresh";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { LoadingState } from "@/components/ui/loading-state";
 import type { NotificationType } from "@/generated/prisma/enums";
@@ -36,10 +37,16 @@ export function NotificationBell() {
   const hasUnread = (list?.unreadCount ?? 0) > 0;
 
   useEffect(() => {
+    function handleNotificationChanged() {
+      refreshNotifications();
+      // Let AutoRefresh know so the active page also syncs ~1s after a notification arrives.
+      window.dispatchEvent(new Event(NOTIFICATION_REFRESH_EVENT));
+    }
+
     const stream = new EventSource("/api/notifications/stream");
     streamRef.current = stream;
     stream.addEventListener("ready", refreshNotifications);
-    stream.addEventListener("notification.changed", refreshNotifications);
+    stream.addEventListener("notification.changed", handleNotificationChanged);
 
     return () => {
       stream.close();

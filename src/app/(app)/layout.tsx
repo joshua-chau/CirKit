@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Boxes } from "lucide-react";
 
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { AutoRefresh } from "@/components/layout/auto-refresh";
 import { TopNav, TopNavFallback } from "@/components/layout/top-nav";
 import { UserMenu } from "@/components/layout/user-menu";
 import { NotificationBell } from "@/components/notifications/notification-bell";
@@ -21,6 +22,7 @@ import { groupImageUrl } from "@/server/groups/group-image";
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-1 flex-col bg-muted/35 [font-family:var(--font-geist-sans)]">
+      <AutoRefresh />
       <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-between gap-4 border-b bg-background px-5">
         <div className="flex items-center gap-4 sm:gap-5">
           <Link
