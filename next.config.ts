@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "3mb",
     },
   },
+  devIndicators: false,
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
