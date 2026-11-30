@@ -24,8 +24,8 @@ type Props = { searchParams: Promise<{ password?: string }> };
 
 export default function ProfilePage({ searchParams }: Props) {
   return (
-    <div className="mx-auto grid w-full max-w-2xl gap-6">
-      <h1 className="text-2xl font-semibold">Your profile</h1>
+    <div className="grid w-full gap-6">
+      <h1 className="text-3xl font-semibold tracking-tight">Your profile</h1>
       <Suspense
         fallback={<div className="h-96 animate-pulse rounded-xl bg-muted" />}
       >
@@ -73,7 +73,7 @@ async function ProfileContent({ searchParams }: Props) {
             How you appear to other members. Your sign-in email is {user.email}.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="max-w-xl">
           <NameForm action={updateNameAction} name={user.name} />
         </CardContent>
       </Card>
@@ -87,7 +87,7 @@ async function ProfileContent({ searchParams }: Props) {
             </CardDescription>
           ) : null}
         </CardHeader>
-        <CardContent>
+        <CardContent className="max-w-xl">
           {canChangePassword ? (
             <PasswordForm
               action={changePasswordAction}

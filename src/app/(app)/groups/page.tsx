@@ -28,7 +28,7 @@ export default function GroupsPage() {
         <Suspense fallback={null}>
           <Inbox />
         </Suspense>
-        <h1 className="text-2xl font-semibold">Your groups</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Your groups</h1>
         <Suspense
           fallback={<div className="h-32 animate-pulse rounded-xl bg-muted" />}
         >

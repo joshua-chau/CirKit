@@ -48,7 +48,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Suspense fallback={<aside aria-hidden="true" className="w-52 shrink-0 border-r bg-sidebar" />}>
           <GroupsSidebar />
         </Suspense>
-        <main className="min-w-0 flex-1 px-6 py-8 lg:px-10">{children}</main>
+        <main className="min-w-0 flex-1 px-6 py-8 lg:px-10">
+          <div className="mx-auto w-full max-w-6xl">{children}</div>
+        </main>
       </div>
     </div>
   );

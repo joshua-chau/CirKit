@@ -15,7 +15,7 @@ export default function LendingItemsPage() {
   const page = (
     <section className="space-y-6">
       <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className="text-3xl font-semibold tracking-tight">
           Lending Items
         </h1>
         <p className="text-muted-foreground">

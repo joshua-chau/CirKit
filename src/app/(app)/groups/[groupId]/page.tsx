@@ -99,7 +99,7 @@ async function GroupContent({ params, searchParams }: Props) {
           </Link>
           <div className="flex items-center gap-3">
             <Avatar src={group.image} name={group.name} size="md" />
-            <h1 className="text-2xl font-semibold">{group.name}</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">{group.name}</h1>
           </div>
           {group.description ? (
             <p className="max-w-2xl whitespace-pre-line text-muted-foreground">

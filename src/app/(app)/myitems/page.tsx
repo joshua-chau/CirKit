@@ -94,7 +94,7 @@ async function MyItemsContent({ searchParams }: Props) {
   const showEmpty = !loadError && items.length === 0;
 
   const page = (
-    <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6 sm:py-16">
+    <div className="w-full">
       <header className="mb-8 space-y-3">
         <h1 className="text-3xl font-semibold tracking-tight">My Items</h1>
         <p className="text-muted-foreground">Your items and their current availability.</p>

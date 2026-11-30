@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function BorrowingItemsPage() {
   const page = (
     <section className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Borrowing Items</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">Borrowing Items</h1>
       <Suspense fallback={<p role="status">Loading borrowing items…</p>}>
         <BorrowingItemsContent />
       </Suspense>
