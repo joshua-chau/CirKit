@@ -1,7 +1,9 @@
 "use client";
 
+import { LoaderCircle } from "lucide-react";
 import { useState } from "react";
 
+import { PROVIDER_ICONS } from "@/components/auth/provider-icons";
 import { Button } from "@/components/ui/button";
 import { signIn } from "@/lib/auth-client";
 import { REDIRECT_PARAM, safeRedirectPath } from "@/lib/routes";
@@ -48,18 +50,26 @@ export function SocialButtons({ providers, redirectTo, errorPath, disabled }: Pr
   return (
     <div className="grid gap-4">
       <div className="grid gap-2">
-        {providers.map((provider) => (
-          <Button
-            key={provider}
-            type="button"
-            variant="outline"
-            size="lg"
-            disabled={disabled || pending !== null}
-            onClick={() => handleClick(provider)}
-          >
-            {pending === provider ? "Redirecting…" : `Continue with ${SOCIAL_PROVIDER_LABELS[provider]}`}
-          </Button>
-        ))}
+        {providers.map((provider) => {
+          const Icon = PROVIDER_ICONS[provider];
+          return (
+            <Button
+              key={provider}
+              type="button"
+              variant="outline"
+              size="lg"
+              disabled={disabled || pending !== null}
+              onClick={() => handleClick(provider)}
+            >
+              {pending === provider ? (
+                <LoaderCircle className="animate-spin" aria-hidden="true" />
+              ) : (
+                <Icon />
+              )}
+              {pending === provider ? "Redirecting…" : `Continue with ${SOCIAL_PROVIDER_LABELS[provider]}`}
+            </Button>
+          );
+        })}
       </div>
       {error ? (
         <p role="alert" className="text-sm text-destructive">

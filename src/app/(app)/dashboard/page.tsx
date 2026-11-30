@@ -111,7 +111,7 @@ function RequestSection({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id={direction} className="text-xl font-semibold tracking-tight">
-            {borrowing ? "Borrowed from others" : "Borrowed by others"}
+            {borrowing ? "Borrowing" : "Lending"}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {borrowing ? "Recent requests you’ve sent" : "Recent requests for your items"}
