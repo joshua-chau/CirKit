@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
+import { LoadingState } from "@/components/ui/loading-state";
 import type { Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prisma";
 import { requireUser } from "@/server/auth/session";
@@ -29,7 +30,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-3xl font-semibold tracking-tight">Dashboard</h1>
-      <Suspense fallback={<p className="text-muted-foreground">Loading dashboard…</p>}>
+      <Suspense fallback={<LoadingState label="Loading dashboard…" />}>
         <DashboardContent />
       </Suspense>
     </div>

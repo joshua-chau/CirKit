@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { BorrowingItemsList } from "@/components/requests/borrowing-items-list";
+import { LoadingState } from "@/components/ui/loading-state";
 import { mapRequestRecordToResponse } from "@/lib/requests/request-response-mapper";
 import { getMyRequests } from "@/lib/requests/request-service";
 import type { BorrowingItemResponse } from "@/lib/requests/request-types";
@@ -15,7 +16,7 @@ export default function BorrowingItemsPage() {
   const page = (
     <section className="space-y-6">
       <h1 className="text-3xl font-semibold tracking-tight">Borrowing Items</h1>
-      <Suspense fallback={<p role="status">Loading borrowing items…</p>}>
+      <Suspense fallback={<LoadingState label="Loading borrowing items…" />}>
         <BorrowingItemsContent />
       </Suspense>
     </section>

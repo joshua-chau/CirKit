@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { LoadingState } from "@/components/ui/loading-state";
 import { requireUser } from "@/server/auth/session";
 import {
   changePasswordAction,
@@ -26,9 +27,7 @@ export default function ProfilePage({ searchParams }: Props) {
   return (
     <div className="grid w-full gap-6">
       <h1 className="text-3xl font-semibold tracking-tight">Your profile</h1>
-      <Suspense
-        fallback={<div className="h-96 animate-pulse rounded-xl bg-muted" />}
-      >
+      <Suspense fallback={<LoadingState label="Loading profile…" />}>
         <ProfileContent searchParams={searchParams} />
       </Suspense>
     </div>

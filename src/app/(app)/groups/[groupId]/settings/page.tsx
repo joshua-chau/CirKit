@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { LoadingState } from "@/components/ui/loading-state";
 import { requireUser } from "@/server/auth/session";
 import { NotFoundError } from "@/server/errors";
 import {
@@ -29,9 +30,7 @@ type Props = { params: Promise<{ groupId: string }> };
 
 export default function GroupSettingsPage({ params }: Props) {
   return (
-    <Suspense
-      fallback={<div className="h-64 animate-pulse rounded-xl bg-muted" />}
-    >
+    <Suspense fallback={<LoadingState label="Loading group settings…" />}>
       <SettingsContent params={params} />
     </Suspense>
   );

@@ -6,6 +6,7 @@ import { ItemArchiveButton } from "@/components/items/item-archive-button";
 import { ItemPhotoEditor } from "@/components/items/item-photo-editor";
 import { ItemRefreshButton } from "@/components/items/item-refresh-button";
 import { ItemGroupSharing } from "@/components/items/item-group-sharing";
+import { LoadingState } from "@/components/ui/loading-state";
 import type { ItemSharingGroup } from "@/lib/items/item-types";
 import { ItemError } from "@/lib/items/item-errors";
 import { getMyItem, getReceivedItemRequests, getItemSharingGroups } from "@/lib/items/item-service";
@@ -19,7 +20,7 @@ export default function ItemPage({ params }: Props) {
   const page = (
     <div className="w-full">
       <Link href="/myitems" className="text-sm underline underline-offset-4">Back to My Items</Link>
-      <Suspense fallback={<p role="status" className="mt-8">Loading item…</p>}>
+      <Suspense fallback={<LoadingState label="Loading item…" className="mt-6" />}>
         <ItemContent params={params} />
       </Suspense>
     </div>

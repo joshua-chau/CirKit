@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { buttonVariants } from "@/components/ui/button";
+import { LoadingState } from "@/components/ui/loading-state";
 import {
   Card,
   CardContent,
@@ -46,9 +47,7 @@ type Props = {
 
 export default function GroupPage({ params, searchParams }: Props) {
   return (
-    <Suspense
-      fallback={<div className="h-64 animate-pulse rounded-xl bg-muted" />}
-    >
+    <Suspense fallback={<LoadingState label="Loading group…" />}>
       <GroupContent params={params} searchParams={searchParams} />
     </Suspense>
   );

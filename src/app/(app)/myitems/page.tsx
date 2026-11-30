@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Package, Plus } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { LoadingState } from "@/components/ui/loading-state";
 import { ItemRefreshButton } from "@/components/items/item-refresh-button";
 import { getMyItems } from "@/lib/items/item-service";
 import type { ItemSummary, ItemFilters as Filters } from "@/lib/items/item-types";
@@ -18,10 +19,25 @@ type Props = {
 
 // Changed: Read the inventory on the server and keep the list selection in the URL.
 export default function MyItemsPage({ searchParams }: Props) {
+  const addClass = buttonVariants({ variant: "default" });
   const page = (
-    <Suspense fallback={<p role="status">Loading your items…</p>}>
-      <MyItemsContent searchParams={searchParams} />
-    </Suspense>
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">My Items</h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <ItemRefreshButton />
+          <Link href="/myitems/new" className={addClass}>
+            <Plus className="size-4" aria-hidden="true" />
+            Add item
+          </Link>
+        </div>
+      </header>
+      <Suspense fallback={<LoadingState label="Loading your items…" />}>
+        <MyItemsContent searchParams={searchParams} />
+      </Suspense>
+    </div>
   );
 
   return page;
@@ -86,24 +102,10 @@ async function MyItemsContent({ searchParams }: Props) {
     emptyTitle = "No matching items";
     emptyDescription = "Try different filters or clear them to see all items in this list.";
   }
-  const addClass = buttonVariants({ variant: "default" });
   const showEmpty = !loadError && items.length === 0;
 
   const page = (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">My Items</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Your items and their current availability.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <ItemRefreshButton />
-          <Link href="/myitems/new" className={addClass}>
-            <Plus className="size-4" aria-hidden="true" />
-            Add item
-          </Link>
-        </div>
-      </header>
+    <>
       <div className="space-y-3">
         <nav aria-label="Item lists" className="inline-flex rounded-lg border bg-muted/60 p-1">
           <Link
@@ -228,7 +230,7 @@ async function MyItemsContent({ searchParams }: Props) {
           ))}
         </div>
       )}
-    </div>
+    </>
   );
 
   return page;

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { LendingItemsList } from "@/components/requests/lending-items-list";
+import { LoadingState } from "@/components/ui/loading-state";
 import { mapRequestRecordToResponse } from "@/lib/requests/request-response-mapper";
 import { getReceivedRequests } from "@/lib/requests/request-service";
 import type { LendingItemResponse } from "@/lib/requests/request-types";
@@ -23,7 +24,7 @@ export default function LendingItemsPage() {
         </p>
       </div>
 
-      <Suspense fallback={<p role="status">Loading received requests…</p>}>
+      <Suspense fallback={<LoadingState label="Loading received requests…" />}>
         <LendingItemsContent />
       </Suspense>
     </section>

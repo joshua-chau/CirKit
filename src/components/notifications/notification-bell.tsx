@@ -7,6 +7,7 @@ import { Popover } from "@base-ui/react/popover";
 import { Bell } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
+import { LoadingState } from "@/components/ui/loading-state";
 import type { NotificationType } from "@/generated/prisma/enums";
 import { cn } from "@/lib/utils";
 import type { NotificationList } from "@/server/notifications/notification.service";
@@ -148,7 +149,7 @@ export function NotificationBell() {
                 <Button type="button" variant="outline" size="xs" onClick={refreshNotifications}>Try again</Button>
               </div>
             )}
-            {!loadError && !list && <p role="status" className="text-sm text-muted-foreground">Loading notifications…</p>}
+            {!loadError && !list && <LoadingState label="Loading notifications…" compact />}
             {list?.notifications.length === 0 && <p className="text-sm text-muted-foreground">No notifications yet.</p>}
             {readError && <p role="alert" className="text-sm text-destructive">Could not mark notifications as read.</p>}
             {!!list?.notifications.length && (

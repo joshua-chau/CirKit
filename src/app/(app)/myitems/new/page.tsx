@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { ItemCreateForm } from "@/components/items/item-create-form";
+import { LoadingState } from "@/components/ui/loading-state";
 import { requireUser } from "@/server/auth/session";
 
 // Changed: The page is server-rendered; file selection and submission are client interactions.
@@ -12,7 +13,7 @@ export default function AddItemPage() {
         <h1 className="text-3xl font-semibold tracking-tight">Add Item</h1>
         <p className="mt-2 text-muted-foreground">Describe your item. All four fields are required.</p>
       </header>
-      <Suspense fallback={<p role="status">Loading item form…</p>}>
+      <Suspense fallback={<LoadingState label="Loading item form…" />}>
         <CreateItemContent />
       </Suspense>
     </div>

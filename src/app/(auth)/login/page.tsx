@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 
 import { LoginForm } from "@/components/auth/login-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { LoadingState } from "@/components/ui/loading-state";
 import { getEnabledSocialProviders } from "@/server/auth/providers";
 import { readAuthParams, redirectIfSignedIn } from "../_lib/redirect-if-signed-in";
 
@@ -19,7 +20,7 @@ export default function LoginPage({ searchParams }: Props) {
       </CardHeader>
       <CardContent>
         {/* Reads cookies + searchParams, so it must sit inside Suspense (cacheComponents). */}
-        <Suspense fallback={<FormSkeleton />}>
+        <Suspense fallback={<LoadingState label="Loading sign in…" centered />}>
           <LoginContent searchParams={searchParams} />
         </Suspense>
       </CardContent>
@@ -37,8 +38,4 @@ async function LoginContent({ searchParams }: Props) {
       socialProviders={getEnabledSocialProviders()}
     />
   );
-}
-
-function FormSkeleton() {
-  return <div className="h-56 animate-pulse rounded-lg bg-muted" />;
 }
