@@ -1,12 +1,15 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { Package, Plus } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { LoadingState } from "@/components/ui/loading-state";
 import { ItemRefreshButton } from "@/components/items/item-refresh-button";
 import { getMyItems } from "@/lib/items/item-service";
 import type { ItemSummary, ItemFilters as Filters } from "@/lib/items/item-types";
 import { ItemFilters } from "@/components/items/item-filters";
 import { ItemValidationError, validateItemFilters } from "@/lib/items/item-validation";
+import { cn } from "@/lib/utils";
 import { requireUser } from "@/server/auth/session";
 import { mapItemToView } from "@/server/items/item-view";
 
@@ -16,10 +19,25 @@ type Props = {
 
 // Changed: Read the inventory on the server and keep the list selection in the URL.
 export default function MyItemsPage({ searchParams }: Props) {
+  const addClass = buttonVariants({ variant: "default" });
   const page = (
-    <Suspense fallback={<p role="status">Loading your items…</p>}>
-      <MyItemsContent searchParams={searchParams} />
-    </Suspense>
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">My Items</h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <ItemRefreshButton />
+          <Link href="/myitems/new" className={addClass}>
+            <Plus className="size-4" aria-hidden="true" />
+            Add item
+          </Link>
+        </div>
+      </header>
+      <Suspense fallback={<LoadingState label="Loading your items…" />}>
+        <MyItemsContent searchParams={searchParams} />
+      </Suspense>
+    </div>
   );
 
   return page;
@@ -63,20 +81,15 @@ async function MyItemsContent({ searchParams }: Props) {
   ];
   let emptyTitle = "No items yet";
   let emptyDescription = "Items you add will appear here.";
-  let currentVariant: "default" | "outline" = "default";
-  let archivedVariant: "default" | "outline" = "outline";
   let currentPage: "page" | undefined = "page";
   let archivedPage: "page" | undefined;
   if (archived) {
     sections = [{ title: "Archived items", description: "Details and request history are retained.", items: items }];
     emptyTitle = "No archived items";
     emptyDescription = "Items you archive will appear here.";
-    currentVariant = "outline";
-    archivedVariant = "default";
     currentPage = undefined;
     archivedPage = "page";
   }
-  const currentClass = buttonVariants({ variant: currentVariant });
   const filterParams = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
     if (value) filterParams.set(key, value);
@@ -89,69 +102,135 @@ async function MyItemsContent({ searchParams }: Props) {
     emptyTitle = "No matching items";
     emptyDescription = "Try different filters or clear them to see all items in this list.";
   }
-  const archivedClass = buttonVariants({ variant: archivedVariant });
-  const addClass = buttonVariants({ variant: "default" });
   const showEmpty = !loadError && items.length === 0;
 
   const page = (
-    <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6 sm:py-16">
-      <header className="mb-8 space-y-3">
-        <h1 className="text-3xl font-semibold tracking-tight">My Items</h1>
-        <p className="text-muted-foreground">Your items and their current availability.</p>
-        <Link href="/myitems/new" className={addClass}>Add Item</Link>
-      </header>
-      <nav aria-label="Item lists" className="mb-6 flex gap-2">
-        <Link href={currentHref} aria-current={currentPage} className={currentClass}>Current</Link>
-        <Link href={archivedHref} aria-current={archivedPage} className={archivedClass}>Archived</Link>
-        <ItemRefreshButton />
-      </nav>
-      <ItemFilters filters={filters} />
-      {loadError && <p role="alert">{loadError}</p>}
+    <>
+      <div className="space-y-3">
+        <nav aria-label="Item lists" className="inline-flex rounded-lg border bg-muted/60 p-1">
+          <Link
+            href={currentHref}
+            aria-current={currentPage}
+            className={cn(
+              "rounded-md px-3 py-1 text-sm font-medium transition-colors",
+              !archived
+                ? "bg-background text-foreground shadow-2xs"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            Current
+          </Link>
+          <Link
+            href={archivedHref}
+            aria-current={archivedPage}
+            className={cn(
+              "rounded-md px-3 py-1 text-sm font-medium transition-colors",
+              archived
+                ? "bg-background text-foreground shadow-2xs"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            Archived
+          </Link>
+        </nav>
+        <ItemFilters filters={filters} />
+      </div>
+      {loadError && (
+        <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+          {loadError}
+        </p>
+      )}
       {showEmpty && (
-        <div className="rounded-xl border border-dashed p-12 text-center">
+        <div className="rounded-2xl border bg-card p-12 text-center">
           <h2 className="text-lg font-medium">{emptyTitle}</h2>
-          <p className="mt-2 text-muted-foreground">{emptyDescription}</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">{emptyDescription}</p>
         </div>
       )}
-      {!loadError && items.length > 0 && sections.map((section) => {
-        const sectionView = (
-          <section key={section.title} aria-label={section.title} className="mb-10 space-y-3">
-            <h2 className="text-2xl font-semibold">{section.title}</h2>
-            <p className="text-muted-foreground">{section.description}</p>
-            <p>{section.items.length} items</p>
-            {section.items.length === 0 && <p className="rounded-xl border border-dashed p-6 text-muted-foreground">No items in this section.</p>}
-            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {section.items.map((item) => {
-                const itemPath = "/myitems/" + encodeURIComponent(item.itemId);
-                let status = "Available";
-                if (item.itemStatus === "BORROWED") {
-                  status = "Borrowed";
-                }
-                if (item.itemArchivedAt !== null) {
-                  status = "Archived";
-                }
-                const card = (
-                  <li key={item.itemId} className="min-w-0 rounded-xl border bg-card p-5 text-card-foreground">
-                    {item.itemImageUrl && <Image src={item.itemImageUrl} alt={item.itemName} width={480} height={320} unoptimized className="mb-4 h-40 w-full rounded-lg object-contain" />}
-                    <h3 className="break-words text-lg font-semibold"><Link href={itemPath} className="hover:underline">{item.itemName}</Link></h3>
-                    {item.activeRequestCount > 0 && <p className="mt-2 text-sm">{item.activeRequestCount} active requests</p>}
-                    <dl className="mt-4 space-y-3">
-                      <div><dt>Category</dt><dd>{item.itemCategory}</dd></div>
-                      <div><dt>Condition</dt><dd>{item.itemCondition}</dd></div>
-                      <div><dt>Availability</dt><dd>{status}</dd></div>
-                    </dl>
-                  </li>
-                );
-
-                return card;
-              })}
-            </ul>
-          </section>
-        );
-
-        return sectionView;
-      })}
-    </div>
+      {!loadError && items.length > 0 && (
+        <div className="space-y-5">
+          {sections.map((section) => (
+            <section key={section.title} aria-label={section.title} className="rounded-2xl border bg-card p-6">
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-xl font-semibold tracking-tight">{section.title}</h2>
+                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                  {section.items.length}
+                </span>
+              </div>
+              <p className="mt-1 text-sm text-muted-foreground">{section.description}</p>
+              {section.items.length === 0 ? (
+                <p className="mt-5 rounded-lg bg-muted/50 p-4 text-sm text-muted-foreground">
+                  No items in this section.
+                </p>
+              ) : (
+                <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {section.items.map((item) => {
+                    const itemPath = "/myitems/" + encodeURIComponent(item.itemId);
+                    let status = "Available";
+                    let statusClass = "bg-secondary text-secondary-foreground";
+                    if (item.itemStatus === "BORROWED") {
+                      status = "Borrowed";
+                      statusClass = "border border-foreground/15 bg-foreground/5 text-foreground";
+                    }
+                    if (item.itemArchivedAt !== null) {
+                      status = "Archived";
+                      statusClass = "bg-muted text-muted-foreground";
+                    }
+                    return (
+                      <li key={item.itemId} className="min-w-0">
+                        <Link
+                          href={itemPath}
+                          className="group flex h-full flex-col overflow-hidden rounded-xl border bg-background transition-colors hover:border-foreground/20"
+                        >
+                          <div className="flex h-44 w-full items-center justify-center border-b bg-muted/35 p-4">
+                            {item.itemImageUrl ? (
+                              <Image
+                                src={item.itemImageUrl}
+                                alt=""
+                                width={480}
+                                height={320}
+                                unoptimized
+                                className="size-full object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+                              />
+                            ) : (
+                              <Package className="size-8 text-muted-foreground/50" aria-hidden="true" />
+                            )}
+                          </div>
+                          <div className="flex flex-1 flex-col gap-3 p-4">
+                            <div className="flex items-start justify-between gap-2">
+                              <h3 className="min-w-0 truncate text-base font-semibold tracking-tight group-hover:underline">
+                                {item.itemName}
+                              </h3>
+                              <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium", statusClass)}>
+                                {status}
+                              </span>
+                            </div>
+                            <dl className="grid grid-cols-2 gap-3 border-t pt-3">
+                              <div className="min-w-0">
+                                <dt className="text-xs text-muted-foreground">Category</dt>
+                                <dd className="mt-0.5 truncate text-sm font-medium">{item.itemCategory}</dd>
+                              </div>
+                              <div className="min-w-0">
+                                <dt className="text-xs text-muted-foreground">Condition</dt>
+                                <dd className="mt-0.5 truncate text-sm font-medium">{item.itemCondition}</dd>
+                              </div>
+                            </dl>
+                            {item.activeRequestCount > 0 && (
+                              <p className="mt-auto text-xs text-muted-foreground">
+                                {item.activeRequestCount} active {item.activeRequestCount === 1 ? "request" : "requests"}
+                              </p>
+                            )}
+                          </div>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          ))}
+        </div>
+      )}
+    </>
   );
 
   return page;

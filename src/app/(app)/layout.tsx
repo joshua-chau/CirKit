@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Boxes, LayoutDashboard, Package, UsersRound } from "lucide-react";
+import { Boxes } from "lucide-react";
 
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { AutoRefresh } from "@/components/layout/auto-refresh";
+import { TopNav, TopNavFallback } from "@/components/layout/top-nav";
 import { UserMenu } from "@/components/layout/user-menu";
 import { NotificationBell } from "@/components/notifications/notification-bell";
-import { buttonVariants } from "@/components/ui/button";
 import prisma from "@/lib/prisma";
 import { DEFAULT_LOGIN_REDIRECT } from "@/lib/routes";
 import { requireUser } from "@/server/auth/session";
@@ -21,42 +22,25 @@ import { groupImageUrl } from "@/server/groups/group-image";
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-1 flex-col bg-muted/35 [font-family:var(--font-geist-sans)]">
+      <AutoRefresh />
       <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-between gap-4 border-b bg-background px-5">
-        <Link
-          href={DEFAULT_LOGIN_REDIRECT}
-          aria-label="CirKit dashboard"
-          className="flex items-center gap-2.5 rounded-lg text-lg font-semibold tracking-tight focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground">
-            <Boxes className="size-5" aria-hidden="true" />
-          </span>
-          CirKit
-        </Link>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-4 sm:gap-5">
           <Link
             href={DEFAULT_LOGIN_REDIRECT}
-            aria-label="Dashboard"
-            title="Dashboard"
-            className={buttonVariants({ variant: "ghost", size: "icon-lg" })}
+            aria-label="CirKit dashboard"
+            className="flex shrink-0 items-center gap-2.5 rounded-lg text-lg font-semibold tracking-tight focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <LayoutDashboard className="size-5" aria-hidden="true" />
+            <span className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground">
+              <Boxes className="size-5" aria-hidden="true" />
+            </span>
+            CirKit
           </Link>
-          <Link
-            href="/groups"
-            aria-label="My groups"
-            title="My groups"
-            className={buttonVariants({ variant: "ghost", size: "icon-lg" })}
-          >
-            <UsersRound className="size-5" aria-hidden="true" />
-          </Link>
-          <Link
-            href="/myitems"
-            aria-label="My inventory"
-            title="My inventory"
-            className={buttonVariants({ variant: "ghost", size: "icon-lg" })}
-          >
-            <Package className="size-5" aria-hidden="true" />
-          </Link>
+          <div aria-hidden="true" className="hidden h-5 w-px bg-border sm:block" />
+          <Suspense fallback={<TopNavFallback />}>
+            <TopNav />
+          </Suspense>
+        </div>
+        <div className="flex items-center gap-2.5">
           <Suspense fallback={<div className="h-9 w-21 animate-pulse rounded-lg bg-muted" />}>
             <AccountControls />
           </Suspense>
@@ -66,7 +50,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Suspense fallback={<aside aria-hidden="true" className="w-52 shrink-0 border-r bg-sidebar" />}>
           <GroupsSidebar />
         </Suspense>
-        <main className="min-w-0 flex-1 px-6 py-8 lg:px-10">{children}</main>
+        <main className="min-w-0 flex-1 px-6 py-8 lg:px-10">
+          <div className="mx-auto w-full max-w-6xl">{children}</div>
+        </main>
       </div>
     </div>
   );

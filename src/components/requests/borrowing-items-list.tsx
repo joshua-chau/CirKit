@@ -1,11 +1,14 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { LogIn } from "lucide-react";
 
+import { ItemThumbnail } from "@/components/items/item-thumbnail";
 import { RequestStatusBadge } from "@/components/requests/request-status-badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { LoadingState } from "@/components/ui/loading-state";
+import { cn } from "@/lib/utils";
 import {
   cancelRequestAction,
   returnRequestAction,
@@ -13,9 +16,13 @@ import {
 } from "@/server/requests/request.actions";
 import type { BorrowingItemResponse } from "@/lib/requests/request-types";
 
+export type BorrowingListItem = BorrowingItemResponse & {
+  itemImageUrl: string | null;
+};
+
 // Added: The Server Component owns the list data.
 type BorrowingItemsListProps = {
-  requests: BorrowingItemResponse[];
+  requests: BorrowingListItem[];
   loadError: string;
 };
 
@@ -35,26 +42,96 @@ function formatRequestDate(value: string) {
 
   return formattedDate;
 }
+
+function isActiveStatus(status: BorrowingItemResponse["requestStatus"]): boolean {
+  return status === "PENDING" || status === "APPROVED";
+}
+
 export function BorrowingItemsList({
   requests,
   loadError,
 }: BorrowingItemsListProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const targetRequestId = searchParams.get("requestId") ?? "";
 
   // Changed: Keep interaction state locally, but render requests from props.
   const [actionError, setActionError] = useState("");
   const [isPending, startTransition] = useTransition();
+  const [isRefreshing, startRefresh] = useTransition();
   const actionInProgress = useRef(false);
+  const lastFocusedRequestId = useRef("");
+
+  const isBusy = isPending || isRefreshing;
+
+  // Scroll to and focus a deep-linked borrowing request once rendered.
+  useEffect(() => {
+    if (targetRequestId.length === 0) {
+      lastFocusedRequestId.current = "";
+      return;
+    }
+
+    if (loadError.length > 0 || lastFocusedRequestId.current === targetRequestId) {
+      return;
+    }
+
+    const element = document.getElementById("borrowing-request-" + targetRequestId);
+    if (element === null) {
+      return;
+    }
+
+    element.focus({ preventScroll: true });
+    element.scrollIntoView({ block: "center" });
+    lastFocusedRequestId.current = targetRequestId;
+  }, [requests, targetRequestId, loadError]);
+
+  // Dismiss the highlight when clicking anywhere outside the highlighted row (or pressing Escape).
+  useEffect(() => {
+    if (targetRequestId.length === 0) {
+      return;
+    }
+
+    function clearHighlight() {
+      const params = new URLSearchParams(window.location.search);
+      if (!params.has("requestId")) return;
+      params.delete("requestId");
+      const query = params.toString();
+      const nextUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
+      window.history.replaceState(null, "", nextUrl);
+    }
+
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (target instanceof Element && target.closest('[role="dialog"]')) return;
+      const highlighted = document.getElementById("borrowing-request-" + targetRequestId);
+      if (highlighted?.contains(target)) return;
+      clearHighlight();
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        clearHighlight();
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [targetRequestId]);
 
   // Changed: Reload the Server Component instead of calling the list API.
   function refreshRequests(): void {
-    if (isPending || actionInProgress.current) {
+    if (isBusy || actionInProgress.current) {
       return;
     }
 
     setActionError("");
 
-    startTransition(() => {
+    startRefresh(() => {
       router.refresh();
     });
   }
@@ -64,7 +141,7 @@ export function BorrowingItemsList({
     requestId: string,
     action: BorrowingAction,
   ): void {
-    if (isPending || actionInProgress.current) {
+    if (isBusy || actionInProgress.current) {
       return;
     }
 
@@ -105,81 +182,194 @@ export function BorrowingItemsList({
   }
 
   const hasLoadError = loadError.length > 0;
-  const actionsDisabled = isPending || hasLoadError;
+  const actionsDisabled = isBusy || hasLoadError;
   const showEmptyState = !hasLoadError && requests.length === 0;
+  const targetExists =
+    targetRequestId.length > 0 &&
+    requests.some((request) => request.requestId === targetRequestId);
+  const showMissingTarget =
+    !hasLoadError &&
+    targetRequestId.length > 0 &&
+    !targetExists;
+
+  const activeRequests = requests.filter((request) =>
+    isActiveStatus(request.requestStatus),
+  );
+  const historyRequests = requests.filter(
+    (request) => !isActiveStatus(request.requestStatus),
+  );
+
+  function renderRow(request: BorrowingListItem) {
+    const startDate = formatRequestDate(request.requestStartDate);
+    const endDate = formatRequestDate(request.requestEndDate);
+    let dateLabel = startDate;
+
+    if (request.requestStartDate !== request.requestEndDate) {
+      dateLabel = startDate + " – " + endDate;
+    }
+
+    const isTarget = request.requestId === targetRequestId;
+
+    return (
+      <li
+        key={request.requestId}
+        id={"borrowing-request-" + request.requestId}
+        className={cn(
+          "scroll-mt-6 outline-none",
+          isTarget
+            ? "-mx-3 rounded-xl bg-muted/40 px-3 py-4 ring-2 ring-primary/60"
+            : "py-4 first:pt-2 last:pb-0",
+        )}
+        tabIndex={-1}
+        aria-label={request.itemName + " — " + request.groupName}
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-4">
+            <ItemThumbnail src={request.itemImageUrl} />
+            <div className="min-w-0 space-y-1">
+              <h3 className="break-words font-medium leading-snug">
+                {request.itemName}
+              </h3>
+              <p className="break-words text-sm text-muted-foreground">
+                {request.groupName} · {dateLabel}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:pl-4">
+            <RequestStatusBadge status={request.requestStatus} />
+            {request.requestStatus === "PENDING" && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={actionsDisabled}
+                onClick={() => handleAction(request.requestId, "cancel")}
+              >
+                Cancel request
+              </Button>
+            )}
+            {request.requestStatus === "APPROVED" && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={actionsDisabled}
+                onClick={() => handleAction(request.requestId, "return")}
+              >
+                Return
+              </Button>
+            )}
+          </div>
+        </div>
+      </li>
+    );
+  }
 
   const list = (
-    <div className="space-y-4" aria-busy={isPending}>
-      {isPending && <p role="status">Updating borrowing items…</p>}
+    <section className="space-y-6" aria-busy={isBusy}>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="flex items-center gap-2.5 text-3xl font-semibold tracking-tight">
+            <LogIn className="size-7 -scale-x-100 text-muted-foreground" aria-hidden="true" />
+            Borrowing Items
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">Items you borrow from others</p>
+        </div>
+        {/* Added: Refresh server data without maintaining another client list. */}
+        <Button
+          type="button"
+          variant="outline"
+          disabled={isBusy}
+          onClick={refreshRequests}
+        >
+          {isRefreshing ? "Refreshing…" : "Refresh"}
+        </Button>
+      </header>
 
-      {hasLoadError && <p role="alert">{loadError}</p>}
-
-      {actionError && <p role="alert">{actionError}</p>}
-
-      {/* Added: Refresh server data without maintaining another client list. */}
-      <Button
-        type="button"
-        variant="outline"
-        disabled={isPending}
-        onClick={refreshRequests}
-      >
-        Refresh requests
-      </Button>
-
-      {showEmptyState && (
-        <p className="text-muted-foreground">You haven’t requested any items yet.</p>
+      {isPending && (
+        <LoadingState label="Updating borrowing items…" compact />
       )}
 
-      <ul className="space-y-3">
-        {requests.map((request) => {
-          const startDate = formatRequestDate(request.requestStartDate);
-          const endDate = formatRequestDate(request.requestEndDate);
-          let dateLabel = startDate;
+      {hasLoadError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+        >
+          {loadError} Use Refresh to retry.
+        </p>
+      )}
 
-          if (request.requestStartDate !== request.requestEndDate) {
-            dateLabel = startDate + " – " + endDate;
-          }
+      {actionError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+        >
+          {actionError}
+        </p>
+      )}
 
-          const row = (
-            <li key={request.requestId}>
-              <Card>
-                <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0 space-y-1">
-                    <h2 className="break-words font-medium">{request.itemName}</h2>
-                    <p className="break-words text-muted-foreground">{request.groupName}</p>
-                    <p className="text-muted-foreground">{dateLabel}</p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <RequestStatusBadge status={request.requestStatus} />
-                    {request.requestStatus === "PENDING" && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={actionsDisabled}
-                        onClick={() => handleAction(request.requestId, "cancel")}
-                      >
-                        Cancel request
-                      </Button>
-                    )}
-                    {request.requestStatus === "APPROVED" && (
-                      <Button
-                        type="button"
-                        disabled={actionsDisabled}
-                        onClick={() => handleAction(request.requestId, "return")}
-                      >
-                        Return
-                      </Button>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            </li>
-          );
+      {showMissingTarget && (
+        <p
+          role="status"
+          className="rounded-xl border bg-muted/50 px-4 py-3 text-sm text-foreground"
+        >
+          The selected request was not found in your borrowing requests.
+        </p>
+      )}
 
-          return row;
-        })}
-      </ul>
-    </div>
+      {showEmptyState && (
+        <div className="rounded-2xl border bg-card p-12 text-center">
+          <h2 className="text-lg font-medium">No borrowing requests yet</h2>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            You haven’t requested any items yet.
+          </p>
+        </div>
+      )}
+
+      {!hasLoadError && requests.length > 0 && (
+        <div className="space-y-5">
+          <section
+            aria-label="Active borrowing requests"
+            className="rounded-2xl border bg-card p-6"
+          >
+            <div className="flex items-center gap-2.5">
+              <h2 className="text-xl font-semibold tracking-tight">Active</h2>
+              <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                {activeRequests.length}
+              </span>
+            </div>
+            {activeRequests.length === 0 ? (
+              <p className="mt-4 rounded-lg bg-muted/50 p-4 text-sm text-muted-foreground">
+                No active borrowing requests.
+              </p>
+            ) : (
+              <ul className="mt-4 divide-y">{activeRequests.map(renderRow)}</ul>
+            )}
+          </section>
+
+          <section
+            aria-label="Borrowing history"
+            className="rounded-2xl border bg-card p-6"
+          >
+            <div className="flex items-center gap-2.5">
+              <h2 className="text-xl font-semibold tracking-tight">History</h2>
+              <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                {historyRequests.length}
+              </span>
+            </div>
+            {historyRequests.length === 0 ? (
+              <p className="mt-4 rounded-lg bg-muted/50 p-4 text-sm text-muted-foreground">
+                No past requests yet.
+              </p>
+            ) : (
+              <ul className="mt-4 divide-y">
+                {historyRequests.map(renderRow)}
+              </ul>
+            )}
+          </section>
+        </div>
+      )}
+    </section>
   );
 
   return list;

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { LoadingState } from "@/components/ui/loading-state";
 import { requireUser } from "@/server/auth/session";
 import { NotFoundError } from "@/server/errors";
 import { acceptInvitationAction, declineInvitationAction } from "@/server/groups/group.actions";
@@ -17,7 +18,7 @@ type Props = { params: Promise<{ token: string }> };
 export default function InvitePage({ params }: Props) {
   return (
     <div className="mx-auto max-w-md">
-      <Suspense fallback={<div className="h-48 animate-pulse rounded-xl bg-muted" />}>
+      <Suspense fallback={<LoadingState label="Loading invitation…" centered />}>
         <InviteContent params={params} />
       </Suspense>
     </div>

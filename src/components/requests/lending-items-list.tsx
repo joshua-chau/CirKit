@@ -2,11 +2,14 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { LogOut } from "lucide-react";
 
+import { ItemThumbnail } from "@/components/items/item-thumbnail";
 import { RequestStatusBadge } from "@/components/requests/request-status-badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { LoadingState } from "@/components/ui/loading-state";
 import { loginUrlFor } from "@/lib/routes";
+import { cn } from "@/lib/utils";
 import {
   approveRequestAction,
   declineAllPendingRequestsAction,
@@ -16,9 +19,13 @@ import {
 } from "@/server/requests/request.actions";
 import type { LendingItemResponse } from "@/lib/requests/request-types";
 
+export type LendingListItem = LendingItemResponse & {
+  itemImageUrl: string | null;
+};
+
 // Added: The Server Component owns the received request list.
 type LendingItemsListProps = {
-  requests: LendingItemResponse[];
+  requests: LendingListItem[];
   loadError: string;
 };
 
@@ -57,6 +64,10 @@ function formatRequestTimestamp(value: string): string {
   return formattedTimestamp;
 }
 
+function isActiveStatus(status: LendingItemResponse["requestStatus"]): boolean {
+  return status === "PENDING" || status === "APPROVED";
+}
+
 /** Changed: Preserve the selected request when an Action session has expired. */
 function redirectToLogin(requestId: string): void {
   let destination = "/lending-items";
@@ -81,6 +92,7 @@ export function LendingItemsList({
 
   // Changed: Keep only interaction state in the Client Component.
   const [isPending, startTransition] = useTransition();
+  const [isRefreshing, startRefresh] = useTransition();
   const [actionError, setActionError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
@@ -89,6 +101,8 @@ export function LendingItemsList({
 
   // Avoid moving focus again after every list refresh.
   const lastFocusedRequestId = useRef("");
+
+  const isBusy = isPending || isRefreshing;
 
   // Changed: Locate the target after server-provided records are rendered.
   useEffect(() => {
@@ -119,26 +133,64 @@ export function LendingItemsList({
     lastFocusedRequestId.current = targetRequestId;
   }, [requests, targetRequestId, loadError]);
 
+  // Dismiss the highlight when clicking anywhere outside the highlighted row (or pressing Escape).
+  useEffect(() => {
+    if (targetRequestId.length === 0) {
+      return;
+    }
+
+    function clearHighlight() {
+      const params = new URLSearchParams(window.location.search);
+      if (!params.has("requestId")) return;
+      params.delete("requestId");
+      const query = params.toString();
+      const nextUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
+      window.history.replaceState(null, "", nextUrl);
+    }
+
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (target instanceof Element && target.closest('[role="dialog"]')) return;
+      const highlighted = document.getElementById("received-request-" + targetRequestId);
+      if (highlighted?.contains(target)) return;
+      clearHighlight();
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        clearHighlight();
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [targetRequestId]);
+
   // Changed: Refresh the server-rendered list.
   function refreshRequests(): void {
-    if (isPending || actionInProgress.current) {
+    if (isBusy || actionInProgress.current) {
       return;
     }
 
     setActionError("");
     setSuccessMessage("");
 
-    startTransition(() => {
+    startRefresh(() => {
       router.refresh();
     });
   }
 
   // Changed: Submit owner operations through Server Actions.
   function handleAction(
-    request: LendingItemResponse,
+    request: LendingListItem,
     action: OwnerAction,
   ): void {
-    if (isPending || actionInProgress.current) {
+    if (isBusy || actionInProgress.current) {
       return;
     }
 
@@ -231,7 +283,7 @@ export function LendingItemsList({
 
   // Changed: Use transition state instead of separate API loading flags.
   const hasLoadError = loadError.length > 0;
-  const actionsDisabled = isPending || hasLoadError;
+  const actionsDisabled = isBusy || hasLoadError;
 
   const showEmptyState =
     !hasLoadError && requests.length === 0;
@@ -247,149 +299,216 @@ export function LendingItemsList({
     targetRequestId.length > 0 &&
     !targetExists;
 
+  const activeRequests = requests.filter((request) =>
+    isActiveStatus(request.requestStatus),
+  );
+  const historyRequests = requests.filter(
+    (request) => !isActiveStatus(request.requestStatus),
+  );
+
+  function renderRow(request: LendingListItem) {
+    const startDate = formatRequestDate(request.requestStartDate);
+    const endDate = formatRequestDate(request.requestEndDate);
+    const dateLabel =
+      request.requestStartDate !== request.requestEndDate
+        ? startDate + " – " + endDate
+        : startDate;
+    const createdAt = formatRequestTimestamp(request.requestCreatedAt);
+    const updatedAt = formatRequestTimestamp(request.requestUpdatedAt);
+    const completedAt =
+      request.requestCompletedAt !== null
+        ? formatRequestTimestamp(request.requestCompletedAt)
+        : "";
+    const isTarget = request.requestId === targetRequestId;
+
+    return (
+      <li
+        key={request.requestId}
+        id={"received-request-" + request.requestId}
+        className={cn(
+          "scroll-mt-6 outline-none",
+          isTarget
+            ? "-mx-3 rounded-xl bg-muted/40 px-3 py-4 ring-2 ring-primary/60"
+            : "py-4 first:pt-2 last:pb-0",
+        )}
+        tabIndex={-1}
+        aria-label={request.itemName + " — " + request.borrowerName}
+      >
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-4">
+              <ItemThumbnail src={request.itemImageUrl} />
+              <div className="min-w-0 space-y-1">
+                <h3 className="break-words font-medium leading-snug">
+                  {request.itemName}
+                </h3>
+                <p className="break-words text-sm text-muted-foreground">
+                  Requested by {request.borrowerName} · {request.groupName} ·{" "}
+                  {dateLabel}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Submitted {createdAt}
+                  {updatedAt !== createdAt ? ` · Updated ${updatedAt}` : ""}
+                  {completedAt ? ` · Returned ${completedAt}` : ""}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center sm:pl-4">
+              <RequestStatusBadge status={request.requestStatus} />
+            </div>
+          </div>
+
+          {request.requestStatus === "PENDING" && (
+            <div className="flex flex-wrap items-center gap-2 sm:pl-16">
+              <Button
+                type="button"
+                size="sm"
+                disabled={actionsDisabled}
+                onClick={() => handleAction(request, "approve")}
+              >
+                Approve
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={actionsDisabled}
+                onClick={() => handleAction(request, "decline")}
+              >
+                Decline
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                disabled={actionsDisabled}
+                onClick={() => handleAction(request, "decline-all")}
+              >
+                Decline all pending for this item
+              </Button>
+            </div>
+          )}
+        </div>
+      </li>
+    );
+  }
+
   const list = (
-    <div className="space-y-4" aria-busy={isPending}>
-      <div className="flex items-center justify-between gap-4">
-        <p className="text-sm text-muted-foreground">
-          Event times are shown in Toronto time.
-        </p>
+    <section className="space-y-6" aria-busy={isBusy}>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="flex items-center gap-2.5 text-3xl font-semibold tracking-tight">
+            <LogOut className="size-7 text-muted-foreground" aria-hidden="true" />
+            Lending Items
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">Items you lend to others</p>
+        </div>
         <Button
           type="button"
           variant="outline"
-          disabled={isPending}
+          disabled={isBusy}
           onClick={refreshRequests}
         >
-          Refresh
+          {isRefreshing ? "Refreshing…" : "Refresh"}
         </Button>
-      </div>
+      </header>
 
       {/* Changed: Show progress during an Action or server refresh. */}
-      {isPending && <p role="status">Updating received requests…</p>}
+      {isPending && (
+        <LoadingState label="Updating received requests…" compact />
+      )}
 
-      {loadError && <p role="alert">{loadError} Use Refresh to retry.</p>}
+      {loadError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+        >
+          {loadError} Use Refresh to retry.
+        </p>
+      )}
 
-      {actionError && <p role="alert">{actionError}</p>}
+      {actionError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+        >
+          {actionError}
+        </p>
+      )}
 
-      {successMessage && <p role="status">{successMessage}</p>}
+      {successMessage && (
+        <p
+          role="status"
+          className="rounded-xl border bg-muted/50 px-4 py-3 text-sm text-foreground"
+        >
+          {successMessage}
+        </p>
+      )}
 
       {showMissingTarget && (
-        <p role="status">
+        <p
+          role="status"
+          className="rounded-xl border bg-muted/50 px-4 py-3 text-sm text-foreground"
+        >
           The selected request was not found in your received requests.
         </p>
       )}
 
       {showEmptyState && (
-        <p className="text-muted-foreground">
-          You haven’t received any requests for your items yet.
-        </p>
+        <div className="rounded-2xl border bg-card p-12 text-center">
+          <h2 className="text-lg font-medium">No lending requests yet</h2>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            You haven’t received any requests for your items yet.
+          </p>
+        </div>
       )}
 
-      <ul className="space-y-4">
-        {requests.map((request) => {
-          const startDate = formatRequestDate(request.requestStartDate);
-          const endDate = formatRequestDate(request.requestEndDate);
-          const createdAt = formatRequestTimestamp(request.requestCreatedAt);
-          const updatedAt = formatRequestTimestamp(request.requestUpdatedAt);
+      {!hasLoadError && requests.length > 0 && (
+        <div className="space-y-5">
+          <section
+            aria-label="Active lending requests"
+            className="rounded-2xl border bg-card p-6"
+          >
+            <div className="flex items-center gap-2.5">
+              <h2 className="text-xl font-semibold tracking-tight">Active</h2>
+              <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                {activeRequests.length}
+              </span>
+            </div>
+            {activeRequests.length === 0 ? (
+              <p className="mt-4 rounded-lg bg-muted/50 p-4 text-sm text-muted-foreground">
+                No active lending requests.
+              </p>
+            ) : (
+              <ul className="mt-4 divide-y">{activeRequests.map(renderRow)}</ul>
+            )}
+          </section>
 
-          let completedAt = "";
-
-          if (request.requestCompletedAt !== null) {
-            completedAt = formatRequestTimestamp(request.requestCompletedAt);
-          }
-
-          let entryClassName = "scroll-mt-6 rounded-xl";
-
-          if (request.requestId === targetRequestId) {
-            entryClassName += " ring-2 ring-primary ring-offset-2";
-          }
-
-          const entry = (
-            <li
-              key={request.requestId}
-              id={"received-request-" + request.requestId}
-              className={entryClassName}
-              tabIndex={-1}
-              aria-label={request.itemName + " — " + request.borrowerName}
-            >
-              <Card>
-                <CardContent className="space-y-4">
-                  <div className="flex items-start justify-between gap-6">
-                    <div className="min-w-0 space-y-1">
-                      <h2 className="break-words text-lg font-medium">
-                        {request.itemName}
-                      </h2>
-                      <p className="break-words">
-                        Requested by {request.borrowerName}
-                      </p>
-                      <p className="break-words text-muted-foreground">
-                        Group: {request.groupName}
-                      </p>
-                    </div>
-
-                    <RequestStatusBadge status={request.requestStatus} />
-                  </div>
-
-                  <dl className="grid grid-cols-2 gap-x-8 gap-y-3">
-                    <div>
-                      <dt className="text-muted-foreground">Start date</dt>
-                      <dd>{startDate}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">End date</dt>
-                      <dd>{endDate}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Submitted</dt>
-                      <dd>{createdAt}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Last updated</dt>
-                      <dd>{updatedAt}</dd>
-                    </div>
-                    {completedAt && (
-                      <div>
-                        <dt className="text-muted-foreground">Returned</dt>
-                        <dd>{completedAt}</dd>
-                      </div>
-                    )}
-                  </dl>
-
-                  {request.requestStatus === "PENDING" && (
-                    <div className="flex flex-wrap items-center gap-3 border-t pt-4">
-                      <Button
-                        type="button"
-                        disabled={actionsDisabled}
-                        onClick={() => handleAction(request, "approve")}
-                      >
-                        Approve
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={actionsDisabled}
-                        onClick={() => handleAction(request, "decline")}
-                      >
-                        Decline
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        disabled={actionsDisabled}
-                        onClick={() => handleAction(request, "decline-all")}
-                      >
-                        Decline all pending for this item
-                      </Button>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </li>
-          );
-
-          return entry;
-        })}
-      </ul>
-    </div>
+          <section
+            aria-label="Lending history"
+            className="rounded-2xl border bg-card p-6"
+          >
+            <div className="flex items-center gap-2.5">
+              <h2 className="text-xl font-semibold tracking-tight">History</h2>
+              <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                {historyRequests.length}
+              </span>
+            </div>
+            {historyRequests.length === 0 ? (
+              <p className="mt-4 rounded-lg bg-muted/50 p-4 text-sm text-muted-foreground">
+                No past requests yet.
+              </p>
+            ) : (
+              <ul className="mt-4 divide-y">
+                {historyRequests.map(renderRow)}
+              </ul>
+            )}
+          </section>
+        </div>
+      )}
+    </section>
   );
 
   return list;

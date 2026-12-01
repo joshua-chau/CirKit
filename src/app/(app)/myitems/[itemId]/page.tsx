@@ -6,6 +6,7 @@ import { ItemArchiveButton } from "@/components/items/item-archive-button";
 import { ItemPhotoEditor } from "@/components/items/item-photo-editor";
 import { ItemRefreshButton } from "@/components/items/item-refresh-button";
 import { ItemGroupSharing } from "@/components/items/item-group-sharing";
+import { LoadingState } from "@/components/ui/loading-state";
 import type { ItemSharingGroup } from "@/lib/items/item-types";
 import { ItemError } from "@/lib/items/item-errors";
 import { getMyItem, getReceivedItemRequests, getItemSharingGroups } from "@/lib/items/item-service";
@@ -17,9 +18,9 @@ type Props = { params: Promise<{ itemId: string }> };
 
 export default function ItemPage({ params }: Props) {
   const page = (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6 sm:py-16">
+    <div className="w-full">
       <Link href="/myitems" className="text-sm underline underline-offset-4">Back to My Items</Link>
-      <Suspense fallback={<p role="status" className="mt-8">Loading item…</p>}>
+      <Suspense fallback={<LoadingState label="Loading item…" className="mt-6" />}>
         <ItemContent params={params} />
       </Suspense>
     </div>
@@ -77,7 +78,7 @@ async function ItemContent({ params }: Props) {
   }
   const details = (
     <article className="mt-8 min-w-0 rounded-xl border bg-card p-6 text-card-foreground sm:p-8">
-      <h1 className="break-words text-3xl font-semibold">{item.itemName}</h1>
+      <h1 className="break-words text-3xl font-semibold tracking-tight">{item.itemName}</h1>
       {item.itemArchivedAt !== null && <p role="status" className="mt-3 rounded-lg bg-secondary p-3 text-sm">Archived. Details and request history are retained.</p>}
       <ItemPhotoEditor item={item} />
       <dl className="mt-6 grid gap-6 sm:grid-cols-3">

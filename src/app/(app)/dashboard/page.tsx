@@ -1,11 +1,13 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight, Package } from "lucide-react";
+import { ArrowRight, LogIn, LogOut } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
+import { LoadingState } from "@/components/ui/loading-state";
 import type { Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prisma";
 import { requireUser } from "@/server/auth/session";
+import { ItemThumbnail } from "./_components/item-thumbnail";
 
 const activityLabels = {
   PENDING: "Pending",
@@ -26,9 +28,9 @@ const updatedTime = new Intl.DateTimeFormat("en", {
 
 export default function DashboardPage() {
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="space-y-6">
       <h1 className="text-3xl font-semibold tracking-tight">Dashboard</h1>
-      <Suspense fallback={<p className="text-muted-foreground">Loading dashboard…</p>}>
+      <Suspense fallback={<LoadingState label="Loading dashboard…" />}>
         <DashboardContent />
       </Suspense>
     </div>
@@ -43,12 +45,12 @@ async function DashboardContent() {
       where: activeInventory,
       orderBy: [{ itemCreatedAt: "desc" }, { itemId: "desc" }],
       take: 6,
-      select: { itemId: true, itemName: true },
+      select: { itemId: true, itemName: true, itemImageKey: true },
     }),
     prisma.item.count({ where: activeInventory }),
     prisma.item.count({ where: { ownerId: user.id, itemArchivedAt: { not: null } } }),
-    getRecentRequests({ borrowerId: user.id }),
-    getRecentRequests({ item: { ownerId: user.id } }),
+    getRecentRequests({ borrowerId: user.id }, user.id),
+    getRecentRequests({ item: { ownerId: user.id } }, user.id),
   ]);
 
   return (
@@ -68,21 +70,28 @@ async function DashboardContent() {
         ) : (
           <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
             {items.map((item) => (
-              <li key={item.itemId} className="min-w-0 rounded-xl border p-3">
-                <ItemThumbnail />
-                <p className="mt-2 truncate text-sm font-medium" title={item.itemName}>{item.itemName}</p>
+              <li key={item.itemId} className="min-w-0">
+                <Link
+                  href={`/myitems/${encodeURIComponent(item.itemId)}`}
+                  className="group block rounded-xl border p-3 transition-all duration-150 hover:-translate-y-0.5 hover:border-foreground/25 hover:bg-muted/40 hover:shadow-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <ItemThumbnail src={itemImageSrc(item.itemId, item.itemImageKey)} />
+                  <p className="mt-2 truncate text-sm font-medium group-hover:underline" title={item.itemName}>
+                    {item.itemName}
+                  </p>
+                </Link>
               </li>
             ))}
           </ul>
         )}
       </section>
-      <RequestSection direction="borrowing" requests={borrowing} />
-      <RequestSection direction="lending" requests={lending} />
+      <RequestSection direction="borrowing" requests={borrowing} viewerId={user.id} />
+      <RequestSection direction="lending" requests={lending} viewerId={user.id} />
     </div>
   );
 }
 
-function getRecentRequests(where: Prisma.RequestWhereInput) {
+function getRecentRequests(where: Prisma.RequestWhereInput, viewerId: string) {
   return prisma.request.findMany({
     where,
     orderBy: [{ requestUpdatedAt: "desc" }, { requestId: "desc" }],
@@ -92,7 +101,21 @@ function getRecentRequests(where: Prisma.RequestWhereInput) {
       requestStatus: true,
       requestUpdatedAt: true,
       borrower: { select: { name: true } },
-      item: { select: { itemName: true, owner: { select: { name: true } } } },
+      item: {
+        select: {
+          itemId: true,
+          itemName: true,
+          itemImageKey: true,
+          itemArchivedAt: true,
+          ownerId: true,
+          itemAccesses: {
+            where: { group: { members: { some: { userId: viewerId } } } },
+            select: { itemAccessId: true },
+            take: 1,
+          },
+          owner: { select: { name: true } },
+        },
+      },
     },
   });
 }
@@ -100,9 +123,11 @@ function getRecentRequests(where: Prisma.RequestWhereInput) {
 function RequestSection({
   direction,
   requests,
+  viewerId,
 }: {
   direction: "borrowing" | "lending";
   requests: Awaited<ReturnType<typeof getRecentRequests>>;
+  viewerId: string;
 }) {
   const borrowing = direction === "borrowing";
 
@@ -110,11 +135,16 @@ function RequestSection({
     <section aria-labelledby={direction} className="rounded-2xl border bg-card p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id={direction} className="text-xl font-semibold tracking-tight">
+          <h2 id={direction} className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+            {borrowing ? (
+              <LogIn className="size-5 -scale-x-100 text-muted-foreground" aria-hidden="true" />
+            ) : (
+              <LogOut className="size-5 text-muted-foreground" aria-hidden="true" />
+            )}
             {borrowing ? "Borrowing" : "Lending"}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {borrowing ? "Recent requests you’ve sent" : "Recent requests for your items"}
+            {borrowing ? "Items you borrow from others" : "Items you lend to others"}
           </p>
         </div>
         <Link
@@ -131,22 +161,27 @@ function RequestSection({
       ) : (
         <ul className="mt-4 divide-y">
           {requests.map((request) => (
-            <li key={request.requestId} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-              <ItemThumbnail />
-              <div className="min-w-32 flex-1 wrap-break-word">
-                <p className="font-medium">{request.item.itemName}</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {borrowing ? `Owner: ${request.item.owner.name}` : `Borrower: ${request.borrower.name}`}
-                </p>
-              </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-3">
-                <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">
-                  {activityLabels[request.requestStatus]}
-                </span>
-                <time dateTime={request.requestUpdatedAt.toISOString()} className="text-xs text-muted-foreground">
-                  {updatedTime.format(request.requestUpdatedAt)}
-                </time>
-              </div>
+            <li key={request.requestId}>
+              <Link
+                href={`${borrowing ? "/borrowing-items" : "/lending-items"}?requestId=${encodeURIComponent(request.requestId)}`}
+                className="group -mx-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl px-3 py-3 transition-colors duration-150 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <ItemThumbnail src={requestItemImageSrc(request.item, viewerId)} />
+                <div className="min-w-32 flex-1 wrap-break-word">
+                  <p className="font-medium group-hover:underline">{request.item.itemName}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {borrowing ? `Owner: ${request.item.owner.name}` : `Borrower: ${request.borrower.name}`}
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-3">
+                  <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">
+                    {activityLabels[request.requestStatus]}
+                  </span>
+                  <time dateTime={request.requestUpdatedAt.toISOString()} className="text-xs text-muted-foreground">
+                    {updatedTime.format(request.requestUpdatedAt)}
+                  </time>
+                </div>
+              </Link>
             </li>
           ))}
         </ul>
@@ -155,11 +190,18 @@ function RequestSection({
   );
 }
 
-function ItemThumbnail() {
-  return (
-    // TODO: Show the Item cover once its image field and read route are ready.
-    <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
-      <Package className="size-5" />
-    </span>
-  );
+function itemImageSrc(itemId: string, itemImageKey: string | null): string | null {
+  if (!itemImageKey) return null;
+  const version = itemImageKey.slice(itemImageKey.lastIndexOf("/") + 1);
+  return `/api/items/${encodeURIComponent(itemId)}/image?v=${encodeURIComponent(version)}`;
+}
+
+function requestItemImageSrc(
+  item: Awaited<ReturnType<typeof getRecentRequests>>[number]["item"],
+  viewerId: string,
+): string | null {
+  const canView =
+    item.ownerId === viewerId ||
+    (item.itemArchivedAt === null && item.itemAccesses.length > 0);
+  return canView ? itemImageSrc(item.itemId, item.itemImageKey) : null;
 }

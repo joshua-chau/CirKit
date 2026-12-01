@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { LoadingState } from "@/components/ui/loading-state";
 import { requireUser } from "@/server/auth/session";
 import { NotFoundError } from "@/server/errors";
 import {
@@ -29,9 +30,7 @@ type Props = { params: Promise<{ groupId: string }> };
 
 export default function GroupSettingsPage({ params }: Props) {
   return (
-    <Suspense
-      fallback={<div className="h-64 animate-pulse rounded-xl bg-muted" />}
-    >
+    <Suspense fallback={<LoadingState label="Loading group settings…" />}>
       <SettingsContent params={params} />
     </Suspense>
   );
@@ -58,7 +57,7 @@ async function SettingsContent({ params }: Props) {
   const others = group.members.filter((m) => m.id !== user.id);
 
   return (
-    <div className="grid max-w-3xl gap-6">
+    <div className="grid w-full gap-6">
       <div className="grid gap-1">
         <Link
           href={`/groups/${group.id}`}
@@ -66,7 +65,7 @@ async function SettingsContent({ params }: Props) {
         >
           ← Back to {group.name}
         </Link>
-        <h1 className="text-2xl font-semibold">Group settings</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Group settings</h1>
       </div>
 
       <Card>
@@ -90,7 +89,7 @@ async function SettingsContent({ params }: Props) {
         <CardHeader>
           <CardTitle>Details</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="max-w-xl">
           <GroupForm
             action={updateGroupAction.bind(null, group.id)}
             defaultValues={{ name: group.name, description: group.description }}

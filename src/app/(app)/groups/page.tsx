@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { LoadingState } from "@/components/ui/loading-state";
 import { requireUser } from "@/server/auth/session";
 import { createGroupAction } from "@/server/groups/group.actions";
 import {
@@ -28,10 +29,8 @@ export default function GroupsPage() {
         <Suspense fallback={null}>
           <Inbox />
         </Suspense>
-        <h1 className="text-2xl font-semibold">Your groups</h1>
-        <Suspense
-          fallback={<div className="h-32 animate-pulse rounded-xl bg-muted" />}
-        >
+        <h1 className="text-3xl font-semibold tracking-tight">Your groups</h1>
+        <Suspense fallback={<LoadingState label="Loading groups…" />}>
           <GroupList />
         </Suspense>
       </section>

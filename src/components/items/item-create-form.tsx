@@ -96,46 +96,48 @@ export function ItemCreateForm() {
   const fieldsDisabled = pending || createdItemId !== null;
   const form = (
     <form onSubmit={handleSubmit} aria-busy={pending} className="rounded-xl border bg-card p-6 sm:p-8">
-      <fieldset disabled={fieldsDisabled} className="space-y-6">
-        <legend className="sr-only">Item details</legend>
-        <div className="space-y-2">
-          <Label htmlFor="itemName">Name</Label>
-          <Input id="itemName" name="itemName" required placeholder="e.g. Cordless drill" />
-        </div>
-        <div className="grid gap-6 sm:grid-cols-2">
+      <div className="max-w-2xl">
+        <fieldset disabled={fieldsDisabled} className="space-y-6">
+          <legend className="sr-only">Item details</legend>
           <div className="space-y-2">
-            <Label htmlFor="itemCategory">Category</Label>
-            <select id="itemCategory" name="itemCategory" required defaultValue="" className={selectClassName}>
-              <option value="" disabled>Select a category</option>
-              {categories.map((category) => {
-                const option = <option key={category} value={category}>{category}</option>;
-                return option;
-              })}
-            </select>
+            <Label htmlFor="itemName">Name</Label>
+            <Input id="itemName" name="itemName" required placeholder="e.g. Cordless drill" />
+          </div>
+          <div className="grid gap-6 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="itemCategory">Category</Label>
+              <select id="itemCategory" name="itemCategory" required defaultValue="" className={selectClassName}>
+                <option value="" disabled>Select a category</option>
+                {categories.map((category) => {
+                  const option = <option key={category} value={category}>{category}</option>;
+                  return option;
+                })}
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="itemCondition">Condition</Label>
+              <select id="itemCondition" name="itemCondition" required defaultValue="" className={selectClassName}>
+                <option value="" disabled>Select a condition</option>
+                {conditions.map((condition) => {
+                  const option = <option key={condition} value={condition}>{condition}</option>;
+                  return option;
+                })}
+              </select>
+            </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="itemCondition">Condition</Label>
-            <select id="itemCondition" name="itemCondition" required defaultValue="" className={selectClassName}>
-              <option value="" disabled>Select a condition</option>
-              {conditions.map((condition) => {
-                const option = <option key={condition} value={condition}>{condition}</option>;
-                return option;
-              })}
-            </select>
+            <Label htmlFor="itemDescription">Description</Label>
+            <textarea id="itemDescription" name="itemDescription" required rows={5} placeholder="Describe the item and any accessories or useful details." className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm" />
           </div>
+          <p className="text-sm text-muted-foreground">New items are automatically marked as Available.</p>
+        </fieldset>
+        <div className="mt-6"><ItemImagePicker key={pickerVersion} file={photo} onChange={setPhoto} disabled={pending} /></div>
+        {createdItemId !== null && <p role="status" className="mt-4 text-sm">Your item is saved. Select a photo and retry, or clear the selection to continue without one.</p>}
+        {error && <p role="alert" className="mt-6 text-sm text-destructive">{error}</p>}
+        <div className="mt-6 flex items-center gap-4">
+          <Button type="submit" disabled={pending}>{submitLabel}</Button>
+          {!pending && <Link href="/myitems" className="text-sm underline underline-offset-4">Cancel</Link>}
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="itemDescription">Description</Label>
-          <textarea id="itemDescription" name="itemDescription" required rows={5} placeholder="Describe the item and any accessories or useful details." className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm" />
-        </div>
-        <p className="text-sm text-muted-foreground">New items are automatically marked as Available.</p>
-      </fieldset>
-      <div className="mt-6"><ItemImagePicker key={pickerVersion} file={photo} onChange={setPhoto} disabled={pending} /></div>
-      {createdItemId !== null && <p role="status" className="mt-4 text-sm">Your item is saved. Select a photo and retry, or clear the selection to continue without one.</p>}
-      {error && <p role="alert" className="mt-6 text-sm text-destructive">{error}</p>}
-      <div className="mt-6 flex items-center gap-4">
-        <Button type="submit" disabled={pending}>{submitLabel}</Button>
-        {!pending && <Link href="/myitems" className="text-sm underline underline-offset-4">Cancel</Link>}
       </div>
     </form>
   );
