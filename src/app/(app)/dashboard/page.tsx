@@ -70,9 +70,16 @@ async function DashboardContent() {
         ) : (
           <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
             {items.map((item) => (
-              <li key={item.itemId} className="min-w-0 rounded-xl border p-3">
-                <ItemThumbnail src={itemImageSrc(item.itemId, item.itemImageKey)} />
-                <p className="mt-2 truncate text-sm font-medium" title={item.itemName}>{item.itemName}</p>
+              <li key={item.itemId} className="min-w-0">
+                <Link
+                  href={`/myitems/${encodeURIComponent(item.itemId)}`}
+                  className="group block rounded-xl border p-3 transition-all duration-150 hover:-translate-y-0.5 hover:border-foreground/25 hover:bg-muted/40 hover:shadow-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <ItemThumbnail src={itemImageSrc(item.itemId, item.itemImageKey)} />
+                  <p className="mt-2 truncate text-sm font-medium group-hover:underline" title={item.itemName}>
+                    {item.itemName}
+                  </p>
+                </Link>
               </li>
             ))}
           </ul>
@@ -149,22 +156,27 @@ function RequestSection({
       ) : (
         <ul className="mt-4 divide-y">
           {requests.map((request) => (
-            <li key={request.requestId} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-              <ItemThumbnail src={requestItemImageSrc(request.item, viewerId)} />
-              <div className="min-w-32 flex-1 wrap-break-word">
-                <p className="font-medium">{request.item.itemName}</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {borrowing ? `Owner: ${request.item.owner.name}` : `Borrower: ${request.borrower.name}`}
-                </p>
-              </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-3">
-                <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">
-                  {activityLabels[request.requestStatus]}
-                </span>
-                <time dateTime={request.requestUpdatedAt.toISOString()} className="text-xs text-muted-foreground">
-                  {updatedTime.format(request.requestUpdatedAt)}
-                </time>
-              </div>
+            <li key={request.requestId}>
+              <Link
+                href={`${borrowing ? "/borrowing-items" : "/lending-items"}?requestId=${encodeURIComponent(request.requestId)}`}
+                className="group -mx-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl px-3 py-3 transition-colors duration-150 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <ItemThumbnail src={requestItemImageSrc(request.item, viewerId)} />
+                <div className="min-w-32 flex-1 wrap-break-word">
+                  <p className="font-medium group-hover:underline">{request.item.itemName}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {borrowing ? `Owner: ${request.item.owner.name}` : `Borrower: ${request.borrower.name}`}
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-3">
+                  <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">
+                    {activityLabels[request.requestStatus]}
+                  </span>
+                  <time dateTime={request.requestUpdatedAt.toISOString()} className="text-xs text-muted-foreground">
+                    {updatedTime.format(request.requestUpdatedAt)}
+                  </time>
+                </div>
+              </Link>
             </li>
           ))}
         </ul>

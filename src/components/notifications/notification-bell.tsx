@@ -168,7 +168,9 @@ export function NotificationBell() {
                     ? "/groups"
                     : notification.direction === "lending" && notification.requestId
                       ? `/lending-items?requestId=${encodeURIComponent(notification.requestId)}`
-                      : "/borrowing-items";
+                      : notification.requestId
+                        ? `/borrowing-items?requestId=${encodeURIComponent(notification.requestId)}`
+                        : "/borrowing-items";
 
                   return (
                     <li key={notification.id}>

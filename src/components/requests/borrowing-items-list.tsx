@@ -1,12 +1,13 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import { ItemThumbnail } from "@/components/items/item-thumbnail";
 import { RequestStatusBadge } from "@/components/requests/request-status-badge";
 import { Button } from "@/components/ui/button";
 import { LoadingState } from "@/components/ui/loading-state";
+import { cn } from "@/lib/utils";
 import {
   cancelRequestAction,
   returnRequestAction,
@@ -50,14 +51,76 @@ export function BorrowingItemsList({
   loadError,
 }: BorrowingItemsListProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const targetRequestId = searchParams.get("requestId") ?? "";
 
   // Changed: Keep interaction state locally, but render requests from props.
   const [actionError, setActionError] = useState("");
   const [isPending, startTransition] = useTransition();
   const [isRefreshing, startRefresh] = useTransition();
   const actionInProgress = useRef(false);
+  const lastFocusedRequestId = useRef("");
 
   const isBusy = isPending || isRefreshing;
+
+  // Scroll to and focus a deep-linked borrowing request once rendered.
+  useEffect(() => {
+    if (targetRequestId.length === 0) {
+      lastFocusedRequestId.current = "";
+      return;
+    }
+
+    if (loadError.length > 0 || lastFocusedRequestId.current === targetRequestId) {
+      return;
+    }
+
+    const element = document.getElementById("borrowing-request-" + targetRequestId);
+    if (element === null) {
+      return;
+    }
+
+    element.focus({ preventScroll: true });
+    element.scrollIntoView({ block: "center" });
+    lastFocusedRequestId.current = targetRequestId;
+  }, [requests, targetRequestId, loadError]);
+
+  // Dismiss the highlight when clicking anywhere outside the highlighted row (or pressing Escape).
+  useEffect(() => {
+    if (targetRequestId.length === 0) {
+      return;
+    }
+
+    function clearHighlight() {
+      const params = new URLSearchParams(window.location.search);
+      if (!params.has("requestId")) return;
+      params.delete("requestId");
+      const query = params.toString();
+      const nextUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
+      window.history.replaceState(null, "", nextUrl);
+    }
+
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (target instanceof Element && target.closest('[role="dialog"]')) return;
+      const highlighted = document.getElementById("borrowing-request-" + targetRequestId);
+      if (highlighted?.contains(target)) return;
+      clearHighlight();
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        clearHighlight();
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [targetRequestId]);
 
   // Changed: Reload the Server Component instead of calling the list API.
   function refreshRequests(): void {
@@ -120,6 +183,13 @@ export function BorrowingItemsList({
   const hasLoadError = loadError.length > 0;
   const actionsDisabled = isBusy || hasLoadError;
   const showEmptyState = !hasLoadError && requests.length === 0;
+  const targetExists =
+    targetRequestId.length > 0 &&
+    requests.some((request) => request.requestId === targetRequestId);
+  const showMissingTarget =
+    !hasLoadError &&
+    targetRequestId.length > 0 &&
+    !targetExists;
 
   const activeRequests = requests.filter((request) =>
     isActiveStatus(request.requestStatus),
@@ -137,8 +207,21 @@ export function BorrowingItemsList({
       dateLabel = startDate + " – " + endDate;
     }
 
+    const isTarget = request.requestId === targetRequestId;
+
     return (
-      <li key={request.requestId} className="py-4 first:pt-2 last:pb-0">
+      <li
+        key={request.requestId}
+        id={"borrowing-request-" + request.requestId}
+        className={cn(
+          "scroll-mt-6 outline-none",
+          isTarget
+            ? "-mx-3 rounded-xl bg-muted/40 px-3 py-4 ring-2 ring-primary/60"
+            : "py-4 first:pt-2 last:pb-0",
+        )}
+        tabIndex={-1}
+        aria-label={request.itemName + " — " + request.groupName}
+      >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-4">
             <ItemThumbnail src={request.itemImageUrl} />
@@ -215,6 +298,15 @@ export function BorrowingItemsList({
           className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
         >
           {actionError}
+        </p>
+      )}
+
+      {showMissingTarget && (
+        <p
+          role="status"
+          className="rounded-xl border bg-muted/50 px-4 py-3 text-sm text-foreground"
+        >
+          The selected request was not found in your borrowing requests.
         </p>
       )}
 
