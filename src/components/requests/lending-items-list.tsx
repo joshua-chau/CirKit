@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { LogOut } from "lucide-react";
 
 import { ItemThumbnail } from "@/components/items/item-thumbnail";
 import { RequestStatusBadge } from "@/components/requests/request-status-badge";
@@ -397,7 +398,13 @@ export function LendingItemsList({
   const list = (
     <section className="space-y-6" aria-busy={isBusy}>
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight">Lending Items</h1>
+        <div>
+          <h1 className="flex items-center gap-2.5 text-3xl font-semibold tracking-tight">
+            <LogOut className="size-7 text-muted-foreground" aria-hidden="true" />
+            Lending Items
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">Items you lend to others</p>
+        </div>
         <Button
           type="button"
           variant="outline"
@@ -499,10 +506,6 @@ export function LendingItemsList({
               </ul>
             )}
           </section>
-
-          <p className="text-xs text-muted-foreground">
-            Event times are shown in Toronto time.
-          </p>
         </div>
       )}
     </section>

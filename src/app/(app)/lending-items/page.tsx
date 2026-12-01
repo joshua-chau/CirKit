@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { LogOut } from "lucide-react";
 
 import {
   LendingItemsList,
@@ -22,7 +23,13 @@ export default function LendingItemsPage() {
       fallback={
         <section className="space-y-6">
           <header className="flex flex-wrap items-center justify-between gap-4">
-            <h1 className="text-3xl font-semibold tracking-tight">Lending Items</h1>
+            <div>
+              <h1 className="flex items-center gap-2.5 text-3xl font-semibold tracking-tight">
+                <LogOut className="size-7 text-muted-foreground" aria-hidden="true" />
+                Lending Items
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">Items you lend to others</p>
+            </div>
             <button
               type="button"
               disabled

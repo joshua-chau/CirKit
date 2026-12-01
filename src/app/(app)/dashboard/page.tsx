@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, LogIn, LogOut } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { LoadingState } from "@/components/ui/loading-state";
@@ -135,11 +135,16 @@ function RequestSection({
     <section aria-labelledby={direction} className="rounded-2xl border bg-card p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id={direction} className="text-xl font-semibold tracking-tight">
+          <h2 id={direction} className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+            {borrowing ? (
+              <LogIn className="size-5 -scale-x-100 text-muted-foreground" aria-hidden="true" />
+            ) : (
+              <LogOut className="size-5 text-muted-foreground" aria-hidden="true" />
+            )}
             {borrowing ? "Borrowing" : "Lending"}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {borrowing ? "Recent requests you’ve sent" : "Recent requests for your items"}
+            {borrowing ? "Items you borrow from others" : "Items you lend to others"}
           </p>
         </div>
         <Link

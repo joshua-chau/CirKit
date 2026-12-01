@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { LogIn } from "lucide-react";
 
 import {
   BorrowingItemsList,
@@ -22,7 +23,13 @@ export default function BorrowingItemsPage() {
       fallback={
         <section className="space-y-6">
           <header className="flex flex-wrap items-center justify-between gap-4">
-            <h1 className="text-3xl font-semibold tracking-tight">Borrowing Items</h1>
+            <div>
+              <h1 className="flex items-center gap-2.5 text-3xl font-semibold tracking-tight">
+                <LogIn className="size-7 -scale-x-100 text-muted-foreground" aria-hidden="true" />
+                Borrowing Items
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">Items you borrow from others</p>
+            </div>
             <button
               type="button"
               disabled
