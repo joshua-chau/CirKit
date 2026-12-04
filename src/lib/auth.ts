@@ -45,5 +45,12 @@ export const auth = betterAuth({
     expiresIn: 7 * DAY_IN_SECONDS, // log out after 7 days of no activity
     updateAge: DAY_IN_SECONDS,     // extend the session at most once a day
   },
+  advanced: {
+    ipAddress: {
+      // Render sits behind Cloudflare so x-forwarded-for has multiple hops;
+      // check single-IP edge headers first so per-IP rate limiting works.
+      ipAddressHeaders: ["cf-connecting-ip", "true-client-ip", "x-forwarded-for"],
+    },
+  },
   plugins: [nextCookies()], // keep this one last
 });
