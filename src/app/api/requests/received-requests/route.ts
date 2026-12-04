@@ -1,3 +1,5 @@
+import { connection } from "next/server";
+
 import { requireUser } from "@/lib/require-user";
 import { createRequestErrorResponse } from "@/lib/requests/request-error-response";
 import { mapRequestRecordToResponse } from "@/lib/requests/request-response-mapper";
@@ -12,6 +14,8 @@ import type { LendingItemResponse } from "@/lib/requests/request-types";
  * Returns an empty data array when no requests exist.
  */
 export async function GET(): Promise<Response> {
+  await connection();
+
   try {
     const user = await requireUser();
     const requests = await getReceivedRequests(user.id);

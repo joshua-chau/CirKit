@@ -7,7 +7,19 @@ import { socialProviderConfig } from "@/server/auth/providers";
 
 const DAY_IN_SECONDS = 60 * 60 * 24;
 
+const appBaseURL =
+  process.env.BETTER_AUTH_URL?.trim() || process.env.RENDER_EXTERNAL_URL?.trim() || undefined;
+const trustedOrigins = Array.from(
+  new Set(
+    [process.env.BETTER_AUTH_URL?.trim(), process.env.RENDER_EXTERNAL_URL?.trim()].filter(
+      (origin): origin is string => Boolean(origin),
+    ),
+  ),
+);
+
 export const auth = betterAuth({
+  baseURL: appBaseURL,
+  ...(trustedOrigins.length > 0 ? { trustedOrigins } : {}),
   database: prismaAdapter(prisma, { provider: "postgresql" }), // store users via Prisma
   emailAndPassword: {
     enabled: true,          // allow email + password sign-up

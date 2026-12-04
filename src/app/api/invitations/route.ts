@@ -1,3 +1,5 @@
+import { connection } from "next/server";
+
 import { requireUser } from "@/lib/require-user";
 import { jsonData, jsonError } from "@/server/api-response";
 import { getPendingInvitationsForEmail } from "@/server/groups/group.queries";
@@ -13,6 +15,8 @@ import { getPendingInvitationsForEmail } from "@/server/groups/group.queries";
  * Accept / decline with POST /api/invitations/{token}/accept | /decline.
  */
 export async function GET(): Promise<Response> {
+  await connection();
+
   try {
     const user = await requireUser();
     return jsonData(await getPendingInvitationsForEmail(user.email));

@@ -1,3 +1,5 @@
+import { connection } from "next/server";
+
 import { requireUser } from "@/lib/require-user";
 import { jsonData, jsonError } from "@/server/api-response";
 import { getUserGroups } from "@/server/groups/group.queries";
@@ -14,6 +16,8 @@ import { getUserGroups } from "@/server/groups/group.queries";
  * Server Components can call getUserGroups(user.id) directly instead.
  */
 export async function GET(): Promise<Response> {
+  await connection();
+
   try {
     const user = await requireUser();
     return jsonData(await getUserGroups(user.id));
