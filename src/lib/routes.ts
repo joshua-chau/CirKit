@@ -4,17 +4,27 @@
 
 export const LOGIN_PATH = "/login";
 export const SIGNUP_PATH = "/signup";
+export const PRIVACY_PATH = "/privacy";
 export const DEFAULT_LOGIN_REDIRECT = "/dashboard";
 export const LOGIN_RETURN_PATH_HEADER = "x-cirkit-login-return-path";
 
 /** Query-string key used to send the user back to where they were. */
 export const REDIRECT_PARAM = "redirect";
 
-/** Pages that are reachable without being logged in. */
+/** Auth pages reachable without being logged in. */
 export const AUTH_ROUTES = [LOGIN_PATH, SIGNUP_PATH] as const;
+
+/** Non-auth informational pages reachable without being logged in. */
+export const PUBLIC_ROUTES = [PRIVACY_PATH] as const;
 
 export function isAuthRoute(pathname: string): boolean {
   return AUTH_ROUTES.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`),
+  );
+}
+
+export function isPublicRoute(pathname: string): boolean {
+  return PUBLIC_ROUTES.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`),
   );
 }

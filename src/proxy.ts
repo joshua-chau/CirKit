@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 
-import { isAuthRoute, LOGIN_RETURN_PATH_HEADER, loginUrlFor } from "@/lib/routes";
+import { isAuthRoute, isPublicRoute, LOGIN_RETURN_PATH_HEADER, loginUrlFor } from "@/lib/routes";
 
 /**
  * Optimistic route guard (Next.js 16 "proxy", formerly middleware).
@@ -21,7 +21,7 @@ import { isAuthRoute, LOGIN_RETURN_PATH_HEADER, loginUrlFor } from "@/lib/routes
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
-  if (isAuthRoute(pathname)) {
+  if (isAuthRoute(pathname) || isPublicRoute(pathname)) {
     return NextResponse.next();
   }
 
