@@ -2,6 +2,8 @@
 
 Your circle's shared kit. Borrow what you need, lend with confidence, and always know where your items are.
 
+**Quick Links:** [Live Cirkit](https://cirkit-99rb.onrender.com) | [Video Demo](https://youtu.be/BlVkIqvrbdQ) | [AI Interaction Log (`ai-session.md`)](./ai-session.md)
+
 ## Team
 
 Nantong Li 1008118555 [nantong.li@mail.utoronto.ca](mailto:nantong.li@mail.utoronto.ca)
